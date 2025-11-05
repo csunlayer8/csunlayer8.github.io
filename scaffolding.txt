@@ -1,0 +1,14 @@
+Static site generators:
+
+* Quarto: Choice #1 for search built in
+* Mkdcos
+* Docusaurus: Looks nicer, no default local search
+
+
+
+Themes:
+
+https://quarto.org/docs/output-formats/html-themes.html#custom-themes
+
+* https://github.com/noraj/mkdocs-windmill-dark/ — looks best, is archived
+* https://bootswatch.com/morph/ — quarto
