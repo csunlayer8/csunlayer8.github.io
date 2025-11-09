@@ -1,0 +1,93 @@
+[
+  {
+    "objectID": "about/index.html",
+    "href": "about/index.html",
+    "title": "About Us",
+    "section": "",
+    "text": "About layer 8"
+  },
+  {
+    "objectID": "infra/authentik/index.html",
+    "href": "infra/authentik/index.html",
+    "title": "Authentik",
+    "section": "",
+    "text": "Authentik is the Identity Provider we have selected to for\nAuthentik offers two official options for deployment: Docker, or Kubernetes. Both have downsides. The Docker deploy does not auto update, which is somewhat of a must in a critical piece of software like an IDP. The kubernetes deployment adds great additional complexity, and you want even further complexity as you will need GitOps if you want auto updates.\nAs a middle ground, we have chosen podman and podman kube play. This enables auto updates of the container images, and secrets management, all on an easily deployable single node.",
+    "crumbs": [
+      "Infra",
+      "Authentik"
+    ]
+  },
+  {
+    "objectID": "infra/authentik/index.html#prerequisites",
+    "href": "infra/authentik/index.html#prerequisites",
+    "title": "Authentik",
+    "section": "Prerequisites",
+    "text": "Prerequisites\nYou need podman, and you need for the podman socket to be configured. This means:\nsystemctl --user enable podman.socket --now",
+    "crumbs": [
+      "Infra",
+      "Authentik"
+    ]
+  },
+  {
+    "objectID": "infra/authentik/index.html#podman",
+    "href": "infra/authentik/index.html#podman",
+    "title": "Authentik",
+    "section": "Podman",
+    "text": "Podman\nTwo files are needed. The first is the main file, pod.yaml. The second is a definition of default secret credentials, secrets.yaml.\nPut them into their own directory, named authentik:\nauthentik/\n|- pod.yaml # collections of containers are called pods in kubernetes\n|- secrets.yaml # this stores sensitive data, such as default credentials \n\n\npod.yaml\n\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  annotations:\n    io.containers.autoupdate: \"registry\"\n  labels:\n    app: authentik\n  name: authentik\nspec:\n  containers:\n  - args: [\"postgres\"]\n    healthcheck:\n      exec:\n        command: [\"pg_isready\", \"-d\", \"${POSTGRES_DB}\", \"-U\", \"${POSTGRES_USER}\"]\n      periodSeconds: 30\n      timeoutSeconds: 5\n      failureThreshold: 5\n    env:\n    - name: POSTGRES_USER\n      value: authentik\n    - name: POSTGRES_DB\n      value: authentik\n    - name: POSTGRES_PASSWORD\n      valueFrom:\n        secretKeyRef:\n          name: authentik-secret\n          key: pgpassword\n    image: docker.io/library/postgres:16-alpine\n    name: authentik-postgres\n    volumeMounts:\n    - mountPath: /var/lib/postgresql/data\n      name: authentik-postgres\n  - args: [\"server\"]\n    env:\n    - name: AUTHENTIK_POSTGRESQL__NAME\n      value: authentik\n    - name: AUTHENTIK_SECRET_KEY\n      valueFrom:\n        secretKeyRef:\n          name: authentik-secret\n          key: authentik_secret_key\n    - name: AUTHENTIK_POSTGRESQL__PASSWORD\n      valueFrom:\n        secretKeyRef:\n          name: authentik-secret\n          key: pgpassword\n    - name: AUTHENTIK_POSTGRESQL__USER\n      value: authentik\n    - name: AUTHENTIK_POSTGRESQL__HOST\n      value: authentik-postgres\n    image: ghcr.io/goauthentik/server:2025.10\n    name: server\n    ports:\n    - containerPort: 9000\n      hostPort: 9000\n    - containerPort: 9443\n      hostPort: 9443\n    securityContext:\n      runAsUser: 1000\n    volumeMounts:\n    - mountPath: /media:U\n      name: media\n    - mountPath: /templates:U\n      name: custom-templates\n  - args: [\"worker\"]\n    env:\n    - name: AUTHENTIK_WORKER__PROCESSES\n      value: 4\n    - name: AUTHENTIK_WORKER__THREADS\n      value: 8\n    - name: AUTHENTIK_POSTGRESQL__HOST\n      value: authentik-postgres\n    - name: AUTHENTIK_POSTGRESQL__NAME\n      value: authentik\n    - name: AUTHENTIK_POSTGRESQL__USER\n      value: authentik\n    - name: AUTHENTIK_POSTGRESQL__PASSWORD\n      valueFrom:\n        secretKeyRef:\n          name: authentik-secret\n          key: pgpassword\n    - name: AUTHENTIK_SECRET_KEY\n      valueFrom:\n        secretKeyRef:\n          name: authentik-secret\n          key: authentik_secret_key\n    image: ghcr.io/goauthentik/server:2025.10\n    name: worker\n    securityContext:\n      runAsUser: 1000\n    volumeMounts:\n    - mountPath: /media:U\n      name: media\n    - mountPath: /certs:U\n      name: certs\n    - mountPath: /templates:U\n      name: custom-templates\n  volumes:\n  - hostPath:\n      path: ./media\n      type: DirectoryOrCreate\n    name: media\n  - hostPath:\n      path: ./certs\n      type: DirectoryOrCreate\n    name: certs\n  - hostPath:\n      path: ./custom-templates:U\n      type: DirectoryOrCreate\n    name: custom-templates\n  - hostPath:\n      path: ./postgres\n      type: DirectoryOrCreate\n    name: authentik-postgres\n\n\n\nsecrets.yaml\n\napiVersion: v1\nkind: Secret\nmetadata:\n  name: authentik-secret\nstringData:\n  authentik_secret_key: \"default\" # generate a random, secure string here. \n  pgpassword: \"default\" #default postgres password\n\nYou can deploy authentik via:\npodman kube play secrets.yaml\npodman kube play pod.yaml\nThis will deploy Authentik on port 9000 of the podman host.",
+    "crumbs": [
+      "Infra",
+      "Authentik"
+    ]
+  },
+  {
+    "objectID": "infra/authentik/index.html#automatic-stable-release",
+    "href": "infra/authentik/index.html#automatic-stable-release",
+    "title": "Authentik",
+    "section": "Automatic Stable Release",
+    "text": "Automatic Stable Release\nEnable auto updates:\nEnabling auto updates can be done via podman auto update.\nThis will automatically update Authentik within a stable release. You can enable this with:\nsystemctl start podman-auto-update.service",
+    "crumbs": [
+      "Infra",
+      "Authentik"
+    ]
+  },
+  {
+    "objectID": "infra/authentik/index.html#manual-intervention",
+    "href": "infra/authentik/index.html#manual-intervention",
+    "title": "Authentik",
+    "section": "Manual Intervention",
+    "text": "Manual Intervention\nEvery so often, a manual update between Authentik versions will be required. This can be done by changing the Authentik container. Replace ghcr.io/goauthentik/server:2025.10 with the current stable release, such as 11 or later, or in the future, 2026.# and so on.\nIn addition to that, you may have to update the postgres database version. Check the Authentik release notes to see if this is needed.\nThis process involves database migrations. See: https://docs.goauthentik.io/troubleshooting/postgres/upgrade_docker/\nAn easier way, rather than updating the dumping and importing the database, is by running pgautoupgrade on the postgres volume.",
+    "crumbs": [
+      "Infra",
+      "Authentik"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Layer 8",
+    "section": "",
+    "text": "Hello and welcome!\nWe are the Cybersecurity club of Cal State Northridge, Layer 8."
+  },
+  {
+    "objectID": "infra/index.html",
+    "href": "infra/index.html",
+    "title": "Infrastructure Documentation",
+    "section": "",
+    "text": "Here is where infra docs are going to go. Our current architecture is:\n\nAuthentik as our IDP\nNetbird as our VPN solution\nProxmox as our hypervisor host",
+    "crumbs": [
+      "Infra"
+    ]
+  },
+  {
+    "objectID": "infra/authentik/admin.html",
+    "href": "infra/authentik/admin.html",
+    "title": "Authentik Administration",
+    "section": "",
+    "text": "Authentik has a few notable features, and this is how to set them up.\nFirstly, invitations. The instructions can mostly be followed, although it may not work out of the box.",
+    "crumbs": [
+      "Infra",
+      "Authentik",
+      "Administration"
+    ]
+  }
+]
